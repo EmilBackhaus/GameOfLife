@@ -81,11 +81,18 @@ h1 {
   display: block;
 }
 
-/* Linke Spalte: Formen oben, Spezies darunter */
+/* Linke Spalte: Pinsel oben, Formen darunter, Spezies ganz unten */
 .linke-spalte {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+/* Paint-Brush-Button über dem Formen-Kasten */
+.malen-button {
+  width: 100%;
+  padding: 0.6rem 0.6rem;
+  font-weight: 600;
 }
 
 /* Spezies-Kasten unter den Formen */

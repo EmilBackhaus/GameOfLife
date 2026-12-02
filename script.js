@@ -100,8 +100,12 @@ function zeichnen() {
 
 // --- Formen (Muster) ---
 // Jede Form ist eine Liste von [zeile, spalte]-Positionen.
+// Die 4 Gleiter fliegen in verschiedene Richtungen: Der Pfeil zeigt, wohin.
 const MUSTER = [
-  { name: "Gleiter", zellen: [[0, 1], [1, 2], [2, 0], [2, 1], [2, 2]] },
+  { name: "Gleiter ↘", zellen: [[0, 1], [1, 2], [2, 0], [2, 1], [2, 2]] },
+  { name: "Gleiter ↙", zellen: [[0, 1], [1, 0], [2, 0], [2, 1], [2, 2]] },
+  { name: "Gleiter ↗", zellen: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 1]] },
+  { name: "Gleiter ↖", zellen: [[0, 0], [0, 1], [0, 2], [1, 0], [2, 1]] },
   { name: "Blinker", zellen: [[0, 0], [0, 1], [0, 2]] },
   { name: "Block", zellen: [[0, 0], [0, 1], [1, 0], [1, 1]] },
   { name: "R-Pentomino", zellen: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 1]] },
