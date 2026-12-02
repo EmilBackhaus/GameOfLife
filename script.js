@@ -3,11 +3,13 @@ const SPIELFELD_BREITE = 600; // Das Spielfeld bleibt immer etwa 600 Pixel breit
 let GRID_SIZE = 10;           // Anzahl Kästchen pro Seite (wird vom Regler gesetzt)
 let cellSize = 60;            // Größe eines Kästchens in Pixeln (wird berechnet)
 
-// Farbverlauf für das Alter: jung = blau/rot, alt = grau
-const FARBE_JUNG = [37, 99, 235];
-const FARBE_ROT_JUNG = [220, 38, 38];
-const FARBE_ALT = [128, 128, 128];
-const MAX_ALTER = 50; // ab diesem Alter ist eine Zelle komplett grau
+// Farbverlauf für das Alter: jung = hell, alt = dunkel.
+// Blau läuft von Hellblau nach Dunkelblau, Rot von Hellrot nach Dunkelrot.
+const FARBE_BLAU_HELL = [147, 197, 253];
+const FARBE_BLAU_DUNKEL = [30, 58, 138];
+const FARBE_ROT_HELL = [252, 165, 165];
+const FARBE_ROT_DUNKEL = [127, 29, 29];
+const MAX_ALTER = 50; // ab diesem Alter ist eine Zelle komplett dunkel
 
 // Welche Spezies wird gesetzt? 1 = blau, -1 = rot
 let aktiveSpezies = 1;
@@ -44,14 +46,15 @@ function counterAktualisieren() {
 }
 
 // --- Zeichnen ---
-// Rechnet aus, welche Farbe eine Zelle mit diesem Alter hat (jung -> grau).
+// Rechnet aus, welche Farbe eine Zelle mit diesem Alter hat (hell -> dunkel).
 function zellFarbe(alter, rot) {
-  const jung = rot ? FARBE_ROT_JUNG : FARBE_JUNG;
+  const hell = rot ? FARBE_ROT_HELL : FARBE_BLAU_HELL;
+  const dunkel = rot ? FARBE_ROT_DUNKEL : FARBE_BLAU_DUNKEL;
   const t = Math.min(alter, MAX_ALTER) / MAX_ALTER;
 
-  const r = Math.round(jung[0] + (FARBE_ALT[0] - jung[0]) * t);
-  const g = Math.round(jung[1] + (FARBE_ALT[1] - jung[1]) * t);
-  const b = Math.round(jung[2] + (FARBE_ALT[2] - jung[2]) * t);
+  const r = Math.round(hell[0] + (dunkel[0] - hell[0]) * t);
+  const g = Math.round(hell[1] + (dunkel[1] - hell[1]) * t);
+  const b = Math.round(hell[2] + (dunkel[2] - hell[2]) * t);
 
   return `rgb(${r}, ${g}, ${b})`;
 }
@@ -430,18 +433,18 @@ function naechsteGeneration() {
           neu[zeile][spalte] = wert > 0 ? wert + 1 : wert - 1;
         }
       } else {
-        // Welche Spezies wird hier geboren? Die Mehrheit der Nachbarn entscheidet.
-        // Bei Gleichstand (z. B. 2 blau + 2 rot) gewinnt Blau.
-        const wirdRot = info.rot > info.blau;
-
-        // Auch für die Geburt zählen nur die Nachbarn der eigenen Spezies.
-        const nachbarn = wirdRot ? info.rot : info.blau;
+        // Die stärkere Spezies entscheidet über die Geburt.
+        // Bei Gleichstand sind beide gleich stark -> dann entscheidet der Zufall 50/50.
+        const nachbarn = Math.max(info.rot, info.blau);
 
         // Tote Zelle: wird im eingestellten Geburts-Bereich geboren
         const wirdGeboren =
           nachbarn >= regeln.geburtMin && nachbarn <= regeln.geburtMax;
 
         if (wirdGeboren) {
+          const wirdRot =
+            info.rot === info.blau ? Math.random() < 0.5 : info.rot > info.blau;
+
           neu[zeile][spalte] = wirdRot ? -1 : 1;
         }
       }

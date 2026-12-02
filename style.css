@@ -155,11 +155,11 @@ h1 {
 }
 
 .spezies-farbe.blau {
-  background: rgb(39, 100, 233);
+  background: linear-gradient(to bottom right, rgb(147, 197, 253), rgb(30, 58, 138));
 }
 
 .spezies-farbe.rot {
-  background: rgb(218, 40, 40);
+  background: linear-gradient(to bottom right, rgb(252, 165, 165), rgb(127, 29, 29));
 }
 
 /* Regeln-Leiste rechts neben dem Spielfeld */

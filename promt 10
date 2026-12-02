@@ -1,0 +1,10 @@
+wir brauchen jetzt einen neuen farb verlauf und eine 50/50 chance das entweder rot oder blau eine zelle bekommt
+
+1. farbverlauf
+
+blau = Hellblau - dunkelblau
+
+rot = hellrot - dunkel rot
+
+2. wenn man einen blinker aus roten und blauen zellen genau untereinander platziert soll es eine 50/50 chance geben das entweder blau oder rot die
+zelle bekommt.
