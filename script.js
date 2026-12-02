@@ -496,9 +496,15 @@ document.getElementById("random").addEventListener("click", () => {
 
   // Math.random() liefert eine Zahl zwischen 0 und 1.
   // Bei < 0,5 ist eine Zelle mit 50 % Wahrscheinlichkeit lebendig.
+  // Ist sie lebendig, entscheidet ein zweiter Münzwurf über die Spezies:
+  // 50 % blau (1) und 50 % rot (-1).
   for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
     for (let spalte = 0; spalte < GRID_SIZE; spalte++) {
-      zellen[zeile][spalte] = Math.random() < 0.5 ? 1 : 0;
+      if (Math.random() < 0.5) {
+        zellen[zeile][spalte] = Math.random() < 0.5 ? 1 : -1;
+      } else {
+        zellen[zeile][spalte] = 0;
+      }
     }
   }
 
