@@ -418,8 +418,8 @@ function naechsteGeneration() {
       const wert = zellen[zeile][spalte];
 
       if (wert !== 0) {
-        // Rote Zellen ignorieren rote Nachbarn. Blaue zählen alle Nachbarn.
-        const nachbarn = wert < 0 ? info.blau : info.anzahl;
+        // Blau und Rot sind getrennte Welten: Jede Zelle zählt nur ihresgleichen.
+        const nachbarn = wert < 0 ? info.rot : info.blau;
 
         // Lebende Zelle: überlebt im eingestellten Nachbar-Bereich
         const ueberlebt =
@@ -430,11 +430,12 @@ function naechsteGeneration() {
           neu[zeile][spalte] = wert > 0 ? wert + 1 : wert - 1;
         }
       } else {
-        // Welche Spezies würde hier geboren? Die Mehrheit der Nachbarn entscheidet.
+        // Welche Spezies wird hier geboren? Die Mehrheit der Nachbarn entscheidet.
+        // Bei Gleichstand (z. B. 2 blau + 2 rot) gewinnt Blau.
         const wirdRot = info.rot > info.blau;
 
-        // Bei einer roten Geburt zählen rote Nachbarn nicht mit.
-        const nachbarn = wirdRot ? info.blau : info.anzahl;
+        // Auch für die Geburt zählen nur die Nachbarn der eigenen Spezies.
+        const nachbarn = wirdRot ? info.rot : info.blau;
 
         // Tote Zelle: wird im eingestellten Geburts-Bereich geboren
         const wirdGeboren =
