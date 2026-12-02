@@ -1,0 +1,7 @@
+ok wir müssen noch ein paar sachen ändern
+
+1. füge einen "löschen" button hinzu dieser button löscht dann alles was auf dem feld drauf ist.
+
+2. füge einen "counter" hinzu der zählt in wählcher generation wir uns befinden der counter soll oben rechts über dem spielfeld sein
+
+3. füge noch ein feld "speed" hinzu wo mann die geschwindigkeit des wechsels einstellen kann max. 1.000.000

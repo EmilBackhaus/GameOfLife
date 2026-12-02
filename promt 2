@@ -1,0 +1,14 @@
+ok jetzt zu der logik (die 4 regeln von Conway) 
+
+schwarze kästchen = lebendig
+
+weiße kästchen = tot
+
+
+1. 2 oder 3 benachberte schwarze kästchen überleben. 
+
+2. weniger als 2 lebendige schwarze kästchen tot.
+
+3. mehr als drei benachberte schwarze kästchen auch tot.
+
+4. wenn eine tote weiße zelle auf  3 lebendiege schwarze zellen trift wird sie geborn das heißt sie wird auch zu einer schwarzen lebendiegen zelle.

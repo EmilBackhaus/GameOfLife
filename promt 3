@@ -1,0 +1,3 @@
+Ok füge jetzt einen start/pause und back button hinzu der start button soll jede 2 sekunden den zell vorgang einen weiter nach vorne setzt wenn
+ ich den stop button drücke dann
+soll alles stopen und erst wenn ich den start button wieder drücke geht es weiter, der back button soll das bild wieder einen zurücksetzen.
