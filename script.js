@@ -109,6 +109,23 @@ const MUSTER = [
   { name: "Blinker", zellen: [[0, 0], [0, 1], [0, 2]] },
   { name: "Block", zellen: [[0, 0], [0, 1], [1, 0], [1, 1]] },
   { name: "R-Pentomino", zellen: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 1]] },
+  {
+    // Die Gosper Glider Gun: 36 x 9 Kaestchen, schiesst alle 30 Generationen
+    // einen Gleiter nach unten rechts ab.
+    name: "Gosper Glider Gun",
+    hinweis: "Braucht ein Feld ab 36 × 9 Kästchen (Feldgröße-Regler hochziehen).",
+    zellen: [
+      [0, 24],
+      [1, 22], [1, 24],
+      [2, 12], [2, 13], [2, 20], [2, 21], [2, 34], [2, 35],
+      [3, 11], [3, 15], [3, 20], [3, 21], [3, 34], [3, 35],
+      [4, 0], [4, 1], [4, 10], [4, 16], [4, 20], [4, 21],
+      [5, 0], [5, 1], [5, 10], [5, 14], [5, 16], [5, 17], [5, 22], [5, 24],
+      [6, 10], [6, 16], [6, 24],
+      [7, 11], [7, 15],
+      [8, 12], [8, 13],
+    ],
+  },
 ];
 
 let aktivesMuster = null; // die gerade ausgewählte Form (oder null)
@@ -121,11 +138,16 @@ function musterGroesse(muster) {
   return { hoehe: maxZeile + 1, breite: maxSpalte + 1 };
 }
 
-// Zeichnet eine kleine Vorschau der Form für die Kachel links
+// Zeichnet eine kleine Vorschau der Form für die Kachel links.
+// Große Formen (z. B. die Gosper Glider Gun) werden automatisch kleiner
+// gezeichnet, damit die Kachel nicht aus dem Kasten herauswächst.
 function musterVorschau(vorschauCanvas, muster) {
-  const kachel = 12;
+  const maxKachel = 12;   // normale Kästchengröße in der Vorschau
+  const maxBreite = 132;  // so breit darf die Vorschau höchstens werden
   const rand = 2;
+
   const { hoehe, breite } = musterGroesse(muster);
+  const kachel = Math.max(2, Math.min(maxKachel, Math.floor(maxBreite / breite)));
 
   vorschauCanvas.width = breite * kachel + rand * 2;
   vorschauCanvas.height = hoehe * kachel + rand * 2;
@@ -134,7 +156,12 @@ function musterVorschau(vorschauCanvas, muster) {
   vorschauCtx.fillStyle = zellFarbe(1, false);
 
   for (const [zeile, spalte] of muster.zellen) {
-    vorschauCtx.fillRect(rand + spalte * kachel, rand + zeile * kachel, kachel - 1, kachel - 1);
+    vorschauCtx.fillRect(
+      rand + spalte * kachel,
+      rand + zeile * kachel,
+      Math.max(1, kachel - 1),
+      Math.max(1, kachel - 1)
+    );
   }
 }
 
@@ -155,6 +182,10 @@ MUSTER.forEach((muster) => {
   const kachel = document.createElement("button");
   kachel.type = "button";
   kachel.className = "muster";
+
+  if (muster.hinweis) {
+    kachel.title = muster.hinweis;
+  }
 
   const vorschauCanvas = document.createElement("canvas");
   musterVorschau(vorschauCanvas, muster);
