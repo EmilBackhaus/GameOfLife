@@ -8,26 +8,107 @@
 </head>
 <body>
   <h1>Game of Life</h1>
-  <p class="hinweis">Klick auf ein Kästchen: lebendig (schwarz) oder tot (weiß).</p>
+  <p class="hinweis">
+    Klick auf ein Kästchen: lebendig (blau oder rot) oder tot (weiß).
+    Je älter eine Zelle, desto grauer wird sie.
+  </p>
 
-  <div class="spiel">
-    <div class="kopfzeile">
-      <span id="counter">Generation: 0</span>
+  <div class="layout">
+    <div class="linke-spalte">
+      <aside class="muster-leiste">
+      <h2>Formen</h2>
+      <p class="muster-hinweis">
+        Form wählen, dann ins Feld klicken.<br>
+        Nochmal auf die Form klicken = Auswahl aus.
+      </p>
+      <div id="muster-liste"></div>
+    </aside>
+
+      <aside class="spezies-leiste">
+        <h2>Spezies</h2>
+        <p class="muster-hinweis">Farbe für neue Zellen (klicken, malen, Formen).</p>
+
+        <div id="spezies-liste">
+          <button class="spezies aktiv" data-spezies="blau">
+            <span class="spezies-farbe blau"></span>
+            Blau (normal)
+          </button>
+
+          <button class="spezies" data-spezies="rot">
+            <span class="spezies-farbe rot"></span>
+            Rot
+          </button>
+        </div>
+
+        <p class="spezies-status" id="spezies-status">Ausgewählt: Blau</p>
+      </aside>
     </div>
 
-    <canvas id="spielfeld"></canvas>
+    <div class="spiel">
+      <div class="kopfzeile">
+        <span id="counter">Generation: 0</span>
+      </div>
 
-    <div class="buttons">
-      <button id="zurueck">⏮ Zurück</button>
-      <button id="start">Start ▶</button>
-      <button id="weiter">Weiter ▶</button>
-      <button id="loeschen">Löschen</button>
+      <canvas id="spielfeld"></canvas>
+
+      <div class="buttons">
+        <button id="zurueck">⏮ Zurück</button>
+        <button id="start">Start ▶</button>
+        <button id="weiter">Weiter ▶</button>
+        <button id="loeschen">Löschen</button>
+        <button id="random">Random</button>
+        <button id="malen" title="Malmodus: linke Maustaste gedrückt halten und zeichnen">Paint Brush 🖌</button>
+      </div>
+
+      <div class="einstellungen">
+        <div class="einstellung">
+          <label for="speed">Speed (Generationen pro Sekunde):</label>
+          <input id="speed" type="number" min="1" max="1000000" value="2">
+        </div>
+
+        <div class="einstellung">
+          <label for="groesse">Feldgröße: <span id="groesse-wert">10 × 10</span></label>
+          <input id="groesse" type="range" min="5" max="100" value="10">
+        </div>
+      </div>
     </div>
 
-    <div class="einstellungen">
-      <label for="speed">Speed (Generationen pro Sekunde):</label>
-      <input id="speed" type="number" min="1" max="1000000" value="2">
-    </div>
+    <aside class="regel-leiste">
+      <h2>Regeln</h2>
+      <p class="regel-hinweis">Conway: Überleben 2–3, Geburt 3.</p>
+
+      <div class="regel">
+        <label for="ueberleben-min">Überleben ab <span id="ueberleben-min-wert">2</span> Nachbarn</label>
+        <div class="regel-zeile">
+          <input id="ueberleben-min" type="range" min="0" max="8" step="1" value="2">
+          <button class="reset" data-ziel="ueberleben-min" title="Diese Regel auf Conway zurücksetzen" aria-label="Überleben ab zurücksetzen">↺</button>
+        </div>
+      </div>
+
+      <div class="regel">
+        <label for="ueberleben-max">Überleben bis <span id="ueberleben-max-wert">3</span> Nachbarn</label>
+        <div class="regel-zeile">
+          <input id="ueberleben-max" type="range" min="0" max="8" step="1" value="3">
+          <button class="reset" data-ziel="ueberleben-max" title="Diese Regel auf Conway zurücksetzen" aria-label="Überleben bis zurücksetzen">↺</button>
+        </div>
+      </div>
+
+      <div class="regel">
+        <label for="geburt-min">Geburt ab <span id="geburt-min-wert">3</span> Nachbarn</label>
+        <div class="regel-zeile">
+          <input id="geburt-min" type="range" min="0" max="8" step="1" value="3">
+          <button class="reset" data-ziel="geburt-min" title="Diese Regel auf Conway zurücksetzen" aria-label="Geburt ab zurücksetzen">↺</button>
+        </div>
+      </div>
+
+      <div class="regel">
+        <label for="geburt-max">Geburt bis <span id="geburt-max-wert">3</span> Nachbarn</label>
+        <div class="regel-zeile">
+          <input id="geburt-max" type="range" min="0" max="8" step="1" value="3">
+          <button class="reset" data-ziel="geburt-max" title="Diese Regel auf Conway zurücksetzen" aria-label="Geburt bis zurücksetzen">↺</button>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <script src="script.js"></script>

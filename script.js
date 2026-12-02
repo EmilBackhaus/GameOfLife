@@ -1,18 +1,38 @@
 // --- Einstellungen ---
-const GRID_SIZE = 10;     // 10x10 Kästchen
-const CELL_SIZE = 60;     // Größe eines Kästchens in Pixeln
+const SPIELFELD_BREITE = 600; // Das Spielfeld bleibt immer etwa 600 Pixel breit
+let GRID_SIZE = 10;           // Anzahl Kästchen pro Seite (wird vom Regler gesetzt)
+let cellSize = 60;            // Größe eines Kästchens in Pixeln (wird berechnet)
+
+// Farbverlauf für das Alter: jung = blau/rot, alt = grau
+const FARBE_JUNG = [37, 99, 235];
+const FARBE_ROT_JUNG = [220, 38, 38];
+const FARBE_ALT = [128, 128, 128];
+const MAX_ALTER = 50; // ab diesem Alter ist eine Zelle komplett grau
+
+// Welche Spezies wird gesetzt? 1 = blau, -1 = rot
+let aktiveSpezies = 1;
 
 // --- Spielfeld vorbereiten ---
 const canvas = document.getElementById("spielfeld");
 const ctx = canvas.getContext("2d");
 
-canvas.width = GRID_SIZE * CELL_SIZE;
-canvas.height = GRID_SIZE * CELL_SIZE;
-
-// lebendig = true (schwarz), tot = false (weiß)
+// In zellen steht das Alter jeder Zelle:
+// 0 = tot, 1 = gerade geboren, 2 = zwei Generationen alt, usw.
 let zellen = [];
-for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
-  zellen.push(new Array(GRID_SIZE).fill(false));
+
+function feldAufbauen() {
+  // Kästchen so groß machen, dass das Feld in etwa SPIELFELD_BREITE Pixel passt
+  cellSize = Math.floor(SPIELFELD_BREITE / GRID_SIZE);
+
+  canvas.width = cellSize * GRID_SIZE;
+  canvas.height = cellSize * GRID_SIZE;
+
+  zellen = [];
+  for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
+    zellen.push(new Array(GRID_SIZE).fill(0));
+  }
+
+  mausUeber = null;
 }
 
 // --- Generationen-Zähler ---
@@ -24,12 +44,34 @@ function counterAktualisieren() {
 }
 
 // --- Zeichnen ---
+// Rechnet aus, welche Farbe eine Zelle mit diesem Alter hat (jung -> grau).
+function zellFarbe(alter, rot) {
+  const jung = rot ? FARBE_ROT_JUNG : FARBE_JUNG;
+  const t = Math.min(alter, MAX_ALTER) / MAX_ALTER;
+
+  const r = Math.round(jung[0] + (FARBE_ALT[0] - jung[0]) * t);
+  const g = Math.round(jung[1] + (FARBE_ALT[1] - jung[1]) * t);
+  const b = Math.round(jung[2] + (FARBE_ALT[2] - jung[2]) * t);
+
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+// Die Zelle, über der die Maus gerade ist (für die Formen-Vorschau)
+let mausUeber = null;
+
 function zeichnen() {
   // Kästchen füllen
   for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
     for (let spalte = 0; spalte < GRID_SIZE; spalte++) {
-      ctx.fillStyle = zellen[zeile][spalte] ? "black" : "white";
-      ctx.fillRect(spalte * CELL_SIZE, zeile * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+      const wert = zellen[zeile][spalte];
+
+      if (wert === 0) {
+        ctx.fillStyle = "white";
+      } else {
+        ctx.fillStyle = zellFarbe(Math.abs(wert), wert < 0);
+      }
+
+      ctx.fillRect(spalte * cellSize, zeile * cellSize, cellSize, cellSize);
     }
   }
 
@@ -39,37 +81,277 @@ function zeichnen() {
   for (let i = 0; i <= GRID_SIZE; i++) {
     // senkrechte Linie
     ctx.beginPath();
-    ctx.moveTo(i * CELL_SIZE, 0);
-    ctx.lineTo(i * CELL_SIZE, canvas.height);
+    ctx.moveTo(i * cellSize, 0);
+    ctx.lineTo(i * cellSize, canvas.height);
     ctx.stroke();
 
     // waagerechte Linie
     ctx.beginPath();
-    ctx.moveTo(0, i * CELL_SIZE);
-    ctx.lineTo(canvas.width, i * CELL_SIZE);
+    ctx.moveTo(0, i * cellSize);
+    ctx.lineTo(canvas.width, i * cellSize);
     ctx.stroke();
+  }
+
+  vorschauZeichnen();
+}
+
+// --- Formen (Muster) ---
+// Jede Form ist eine Liste von [zeile, spalte]-Positionen.
+const MUSTER = [
+  { name: "Gleiter", zellen: [[0, 1], [1, 2], [2, 0], [2, 1], [2, 2]] },
+  { name: "Blinker", zellen: [[0, 0], [0, 1], [0, 2]] },
+  { name: "Block", zellen: [[0, 0], [0, 1], [1, 0], [1, 1]] },
+  { name: "R-Pentomino", zellen: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 1]] },
+];
+
+let aktivesMuster = null; // die gerade ausgewählte Form (oder null)
+
+// Breite und Höhe einer Form in Kästchen
+function musterGroesse(muster) {
+  const maxZeile = Math.max(...muster.zellen.map(([zeile]) => zeile));
+  const maxSpalte = Math.max(...muster.zellen.map(([, spalte]) => spalte));
+
+  return { hoehe: maxZeile + 1, breite: maxSpalte + 1 };
+}
+
+// Zeichnet eine kleine Vorschau der Form für die Kachel links
+function musterVorschau(vorschauCanvas, muster) {
+  const kachel = 12;
+  const rand = 2;
+  const { hoehe, breite } = musterGroesse(muster);
+
+  vorschauCanvas.width = breite * kachel + rand * 2;
+  vorschauCanvas.height = hoehe * kachel + rand * 2;
+
+  const vorschauCtx = vorschauCanvas.getContext("2d");
+  vorschauCtx.fillStyle = zellFarbe(1, false);
+
+  for (const [zeile, spalte] of muster.zellen) {
+    vorschauCtx.fillRect(rand + spalte * kachel, rand + zeile * kachel, kachel - 1, kachel - 1);
   }
 }
 
-// --- Klick auf ein Kästchen ---
-canvas.addEventListener("click", (event) => {
-  // Mausposition relativ zum Canvas berechnen
+// Baut die Kacheln links neben dem Spielfeld auf
+const musterListe = document.getElementById("muster-liste");
+
+function aktiveKachelMarkieren() {
+  const kacheln = musterListe.querySelectorAll(".muster");
+
+  kacheln.forEach((kachel, index) => {
+    kachel.classList.toggle("aktiv", MUSTER[index] === aktivesMuster);
+  });
+
+  canvas.classList.toggle("muster-aktiv", aktivesMuster !== null);
+}
+
+MUSTER.forEach((muster) => {
+  const kachel = document.createElement("button");
+  kachel.type = "button";
+  kachel.className = "muster";
+
+  const vorschauCanvas = document.createElement("canvas");
+  musterVorschau(vorschauCanvas, muster);
+
+  const name = document.createElement("span");
+  name.textContent = muster.name;
+
+  kachel.append(vorschauCanvas, name);
+
+  kachel.addEventListener("click", () => {
+    // Nochmal auf dieselbe Form klicken = Auswahl aufheben
+    aktivesMuster = aktivesMuster === muster ? null : muster;
+
+    // Formen und Malen schließen sich gegenseitig aus
+    if (aktivesMuster) {
+      malModusSetzen(false);
+    }
+
+    aktiveKachelMarkieren();
+    zeichnen();
+  });
+
+  musterListe.append(kachel);
+});
+
+// Setzt die ausgewählte Form mit der Mausposition als Mittelpunkt ins Feld
+function musterPlatzieren(mausZeile, mausSpalte) {
+  const { hoehe, breite } = musterGroesse(aktivesMuster);
+
+  const startZeile = mausZeile - Math.floor(hoehe / 2);
+  const startSpalte = mausSpalte - Math.floor(breite / 2);
+
+  for (const [zeile, spalte] of aktivesMuster.zellen) {
+    const z = startZeile + zeile;
+    const s = startSpalte + spalte;
+
+    if (z >= 0 && z < GRID_SIZE && s >= 0 && s < GRID_SIZE) {
+      zellen[z][s] = aktiveSpezies; // neue Zellen starten jung (Alter 1)
+    }
+  }
+
+  zeichnen();
+}
+
+// Zeichnet die halbtransparente Vorschau der Form unter der Maus
+function vorschauZeichnen() {
+  if (!aktivesMuster || !mausUeber) {
+    return;
+  }
+
+  const { hoehe, breite } = musterGroesse(aktivesMuster);
+
+  const startZeile = mausUeber.zeile - Math.floor(hoehe / 2);
+  const startSpalte = mausUeber.spalte - Math.floor(breite / 2);
+
+  ctx.fillStyle = aktiveSpezies < 0 ? "rgba(220, 38, 38, 0.45)" : "rgba(37, 99, 235, 0.45)";
+
+  for (const [zeile, spalte] of aktivesMuster.zellen) {
+    const z = startZeile + zeile;
+    const s = startSpalte + spalte;
+
+    if (z >= 0 && z < GRID_SIZE && s >= 0 && s < GRID_SIZE) {
+      ctx.fillRect(s * cellSize, z * cellSize, cellSize, cellSize);
+    }
+  }
+}
+
+// --- Spezies auswählen (blau oder rot) ---
+const speziesButtons = document.querySelectorAll(".spezies");
+
+function speziesMarkieren() {
+  speziesButtons.forEach((button) => {
+    const istRot = button.dataset.spezies === "rot";
+    button.classList.toggle("aktiv", istRot === (aktiveSpezies < 0));
+  });
+
+  document.getElementById("spezies-status").textContent =
+    "Ausgewählt: " + (aktiveSpezies < 0 ? "Rot" : "Blau");
+}
+
+speziesButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    aktiveSpezies = button.dataset.spezies === "rot" ? -1 : 1;
+    speziesMarkieren();
+    zeichnen(); // Vorschau ggf. in der neuen Farbe zeichnen
+  });
+});
+
+speziesMarkieren();
+
+// --- Paint Brush: mit gedrückter linker Maustaste zeichnen ---
+const malenButton = document.getElementById("malen");
+let malModus = false;
+let mausGedrueckt = false;
+
+function malModusSetzen(an) {
+  malModus = an;
+  mausGedrueckt = false;
+
+  malenButton.classList.toggle("aktiv", malModus);
+  canvas.classList.toggle("malen", malModus);
+}
+
+malenButton.addEventListener("click", () => {
+  const an = !malModus;
+
+  if (an) {
+    pausieren();
+
+    // Formen-Auswahl aufheben, damit Malen und Formen sich nicht in die Quere kommen
+    if (aktivesMuster) {
+      aktivesMuster = null;
+      aktiveKachelMarkieren();
+    }
+  }
+
+  malModusSetzen(an);
+  zeichnen();
+});
+
+// --- Mausposition in Zeile/Spalte umrechnen ---
+function zelleUnterMaus(event) {
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
 
-  // Von Pixeln in Zeile und Spalte umrechnen
-  const spalte = Math.floor(x / CELL_SIZE);
-  const zeile = Math.floor(y / CELL_SIZE);
+  const spalte = Math.floor(x / cellSize);
+  const zeile = Math.floor(y / cellSize);
 
   if (zeile < 0 || zeile >= GRID_SIZE || spalte < 0 || spalte >= GRID_SIZE) {
+    return null;
+  }
+
+  return { zeile, spalte };
+}
+
+// --- Klick auf das Spielfeld ---
+canvas.addEventListener("click", (event) => {
+  const pos = zelleUnterMaus(event);
+  if (!pos) {
     return;
   }
 
-  // Zelle umschalten: lebendig <-> tot
-  zellen[zeile][spalte] = !zellen[zeile][spalte];
+  // Ist eine Form ausgewählt? Dann wird sie platziert statt umgeschaltet.
+  if (aktivesMuster) {
+    musterPlatzieren(pos.zeile, pos.spalte);
+    return;
+  }
 
+  // Im Malmodus wird über mousedown/mousemove gezeichnet, nicht umgeschaltet.
+  if (malModus) {
+    return;
+  }
+
+  // Zelle umschalten: lebendig <-> tot (lebendig in der aktiven Spezies)
+  zellen[pos.zeile][pos.spalte] =
+    zellen[pos.zeile][pos.spalte] !== 0 ? 0 : aktiveSpezies;
   zeichnen();
+});
+
+// Linke Maustaste gedrückt: Malen beginnt
+canvas.addEventListener("mousedown", (event) => {
+  if (!malModus || event.button !== 0) {
+    return;
+  }
+
+  mausGedrueckt = true;
+  const pos = zelleUnterMaus(event);
+
+  if (pos) {
+    zellen[pos.zeile][pos.spalte] = aktiveSpezies;
+    zeichnen();
+  }
+
+  event.preventDefault(); // verhindert z. B. Textauswahl beim Ziehen
+});
+
+// Auch außerhalb des Spielfelds loslassen beendet das Malen
+window.addEventListener("mouseup", () => {
+  mausGedrueckt = false;
+});
+
+// Vorschau mitbewegen, solange die Maus über dem Feld ist
+canvas.addEventListener("mousemove", (event) => {
+  mausUeber = zelleUnterMaus(event);
+
+  if (malModus && mausGedrueckt && mausUeber) {
+    zellen[mausUeber.zeile][mausUeber.spalte] = aktiveSpezies;
+    zeichnen();
+    return;
+  }
+
+  if (aktivesMuster) {
+    zeichnen();
+  }
+});
+
+canvas.addEventListener("mouseleave", () => {
+  mausUeber = null;
+  mausGedrueckt = false;
+
+  if (aktivesMuster || malModus) {
+    zeichnen();
+  }
 });
 
 // --- Die 4 Regeln von Conway ---
@@ -77,10 +359,13 @@ canvas.addEventListener("click", (event) => {
 // Hier merken wir uns die letzten Generationen für den Zurück-Button
 const verlauf = [];
 
-// Zählt die lebendigen Nachbarn einer Zelle (maximal 8 Stück).
+// Zählt die lebendigen Nachbarn einer Zelle (maximal 8 Stück) und
+// unterscheidet dabei, wie viele blau und wie viele rot sind.
 // Zellen außerhalb des Spielfelds zählen nicht mit.
-function nachbarnZaehlen(zeile, spalte) {
+function nachbarnInfo(zeile, spalte) {
   let anzahl = 0;
+  let blau = 0;
+  let rot = 0;
 
   for (let dz = -1; dz <= 1; dz++) {
     for (let ds = -1; ds <= 1; ds++) {
@@ -92,14 +377,22 @@ function nachbarnZaehlen(zeile, spalte) {
       const s = spalte + ds;
 
       if (z >= 0 && z < GRID_SIZE && s >= 0 && s < GRID_SIZE) {
-        if (zellen[z][s]) {
+        const wert = zellen[z][s];
+
+        if (wert !== 0) {
           anzahl++;
+
+          if (wert < 0) {
+            rot++;
+          } else {
+            blau++;
+          }
         }
       }
     }
   }
 
-  return anzahl;
+  return { anzahl, blau, rot };
 }
 
 // Berechnet eine neue Generation nach den 4 Regeln
@@ -113,21 +406,43 @@ function naechsteGeneration() {
 
   const neu = [];
   for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
-    neu.push(new Array(GRID_SIZE).fill(false));
+    neu.push(new Array(GRID_SIZE).fill(0));
   }
+
+  // Die aktuellen Regler-Werte gelten für diese ganze Generation
+  const regeln = regelnLesen();
 
   for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
     for (let spalte = 0; spalte < GRID_SIZE; spalte++) {
-      const nachbarn = nachbarnZaehlen(zeile, spalte);
-      const lebendig = zellen[zeile][spalte];
+      const info = nachbarnInfo(zeile, spalte);
+      const wert = zellen[zeile][spalte];
 
-      if (lebendig) {
-        // Regel 1: 2 oder 3 Nachbarn -> lebt weiter
-        // Regel 2 + 3: weniger als 2 oder mehr als 3 -> stirbt
-        neu[zeile][spalte] = nachbarn === 2 || nachbarn === 3;
+      if (wert !== 0) {
+        // Rote Zellen ignorieren rote Nachbarn. Blaue zählen alle Nachbarn.
+        const nachbarn = wert < 0 ? info.blau : info.anzahl;
+
+        // Lebende Zelle: überlebt im eingestellten Nachbar-Bereich
+        const ueberlebt =
+          nachbarn >= regeln.ueberlebenMin && nachbarn <= regeln.ueberlebenMax;
+
+        if (ueberlebt) {
+          // Spezies bleibt erhalten (Vorzeichen), Alter wächst um 1
+          neu[zeile][spalte] = wert > 0 ? wert + 1 : wert - 1;
+        }
       } else {
-        // Regel 4: genau 3 Nachbarn -> wird geboren
-        neu[zeile][spalte] = nachbarn === 3;
+        // Welche Spezies würde hier geboren? Die Mehrheit der Nachbarn entscheidet.
+        const wirdRot = info.rot > info.blau;
+
+        // Bei einer roten Geburt zählen rote Nachbarn nicht mit.
+        const nachbarn = wirdRot ? info.blau : info.anzahl;
+
+        // Tote Zelle: wird im eingestellten Geburts-Bereich geboren
+        const wirdGeboren =
+          nachbarn >= regeln.geburtMin && nachbarn <= regeln.geburtMax;
+
+        if (wirdGeboren) {
+          neu[zeile][spalte] = wirdRot ? -1 : 1;
+        }
       }
     }
   }
@@ -158,7 +473,25 @@ document.getElementById("loeschen").addEventListener("click", () => {
   pausieren();
 
   for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
-    zellen[zeile].fill(false);
+    zellen[zeile].fill(0);
+  }
+
+  verlauf.length = 0;
+  generation = 0;
+  counterAktualisieren();
+  zeichnen();
+});
+
+// --- Random-Button: zufällig lebendige und tote Zellen ---
+document.getElementById("random").addEventListener("click", () => {
+  pausieren();
+
+  // Math.random() liefert eine Zahl zwischen 0 und 1.
+  // Bei < 0,5 ist eine Zelle mit 50 % Wahrscheinlichkeit lebendig.
+  for (let zeile = 0; zeile < GRID_SIZE; zeile++) {
+    for (let spalte = 0; spalte < GRID_SIZE; spalte++) {
+      zellen[zeile][spalte] = Math.random() < 0.5 ? 1 : 0;
+    }
   }
 
   verlauf.length = 0;
@@ -223,4 +556,99 @@ speedInput.addEventListener("change", () => {
   }
 });
 
+// --- Feldgröße-Regler ---
+const groesseInput = document.getElementById("groesse");
+const groesseAnzeige = document.getElementById("groesse-wert");
+
+// Während des Ziehens nur die Anzeige aktualisieren ...
+groesseInput.addEventListener("input", () => {
+  groesseAnzeige.textContent = groesseInput.value + " × " + groesseInput.value;
+});
+
+// ... und erst beim Loslassen das Feld neu aufbauen.
+groesseInput.addEventListener("change", () => {
+  pausieren();
+  GRID_SIZE = Number(groesseInput.value);
+
+  feldAufbauen();
+  verlauf.length = 0;
+  generation = 0;
+  counterAktualisieren();
+  zeichnen();
+});
+
+// --- Regeln von Conway einstellen ---
+const CONWAY = {
+  "ueberleben-min": 2,
+  "ueberleben-max": 3,
+  "geburt-min": 3,
+  "geburt-max": 3,
+};
+
+const regelFelder = {
+  "ueberleben-min": document.getElementById("ueberleben-min"),
+  "ueberleben-max": document.getElementById("ueberleben-max"),
+  "geburt-min": document.getElementById("geburt-min"),
+  "geburt-max": document.getElementById("geburt-max"),
+};
+
+// Welcher Regler gehört mit welchem zusammen? "ab" darf nie größer als "bis" sein.
+const regelPartner = {
+  "ueberleben-min": "ueberleben-max",
+  "ueberleben-max": "ueberleben-min",
+  "geburt-min": "geburt-max",
+  "geburt-max": "geburt-min",
+};
+
+function regelAnzeigenAktualisieren() {
+  for (const id in regelFelder) {
+    document.getElementById(id + "-wert").textContent = regelFelder[id].value;
+  }
+}
+
+// Wenn "ab" über "bis" geschoben wird (oder umgekehrt), ziehen wir den Partner mit.
+function regelAusgleichen(id) {
+  const partnerId = regelPartner[id];
+  const wert = Number(regelFelder[id].value);
+  const partnerWert = Number(regelFelder[partnerId].value);
+
+  const istMin = id.endsWith("-min");
+
+  if (istMin && wert > partnerWert) {
+    regelFelder[partnerId].value = wert;
+  } else if (!istMin && wert < partnerWert) {
+    regelFelder[partnerId].value = wert;
+  }
+}
+
+function regelnLesen() {
+  return {
+    ueberlebenMin: Number(regelFelder["ueberleben-min"].value),
+    ueberlebenMax: Number(regelFelder["ueberleben-max"].value),
+    geburtMin: Number(regelFelder["geburt-min"].value),
+    geburtMax: Number(regelFelder["geburt-max"].value),
+  };
+}
+
+for (const id in regelFelder) {
+  regelFelder[id].addEventListener("input", () => {
+    regelAusgleichen(id);
+    regelAnzeigenAktualisieren();
+  });
+}
+
+// Reset-Buttons: einzelne Regel zurück auf den Conway-Standard
+document.querySelectorAll(".regel .reset").forEach((button) => {
+  button.addEventListener("click", () => {
+    const id = button.dataset.ziel;
+
+    regelFelder[id].value = CONWAY[id];
+    regelAusgleichen(id);
+    regelAnzeigenAktualisieren();
+  });
+});
+
+regelAnzeigenAktualisieren();
+
+feldAufbauen();
 zeichnen();
